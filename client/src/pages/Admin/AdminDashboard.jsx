@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../Login'; // re-use your existing client
+import { api } from '../../services/api.js';
 
 /* =========================================================================
    SUPABASE WIRING (replace mock data with real fetches)
@@ -141,8 +142,6 @@ function Section({ title, children, action }) {
 }
 
 /* ---------- Dashboard ---------- */
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
-
 export default function AdminDashboard() {
     const navigate = useNavigate();
     const [stats, setStats] = useState({
@@ -162,11 +161,12 @@ export default function AdminDashboard() {
 
     useEffect(() => {
         async function fetchData() {
+            // Each panel loads independently, so one failing request does not
+            // blank the rest of the dashboard.
             try {
                 // Fetch Products
-                const resProducts = await fetch(`${API_URL}/products`);
-                if (resProducts.ok) {
-                    const data = await resProducts.json();
+                {
+                    const data = await api.get('/products');
                     setStats(prev => ({
                         ...prev,
                         totalProducts: data.length,
@@ -178,12 +178,15 @@ export default function AdminDashboard() {
                         stock: p.stock
                     })));
                 }
+            } catch (err) {
+                console.error("Failed to fetch products:", err);
+            }
 
+            try {
                 // Fetch Orders
-                const resOrders = await fetch(`${API_URL}/orders`);
-                if (resOrders.ok) {
-                    const data = await resOrders.json();
-                    
+                {
+                    const data = await api.get('/orders/');
+
                     const mappedOrders = data.slice(0, 5).map(o => {
                         const productNames = o.items.map(i => i.product ? i.product.name : 'Unknown').join(', ');
                         return {
@@ -211,7 +214,7 @@ export default function AdminDashboard() {
                     }));
                 }
             } catch (err) {
-                console.error("Failed to fetch dashboard data:", err);
+                console.error("Failed to fetch orders:", err);
             }
         }
         fetchData();

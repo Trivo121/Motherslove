@@ -1,8 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { STATUS_STEPS, STATUS_CONFIG, STATUS_FLOW } from './orderData';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+import { api } from '../../services/api.js';
 
 /* ---------- Icons ---------- */
 const I = ({ children, size = 18, className = '' }) => (
@@ -170,15 +169,12 @@ export default function AdminOrders() {
     useEffect(() => {
         async function fetchOrders() {
             try {
-                const res = await fetch(`${API_URL}/orders`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const normalized = data.map(o => ({
-                        ...o,
-                        status: o.status ? (o.status.charAt(0).toUpperCase() + o.status.slice(1).toLowerCase()) : 'Pending'
-                    }));
-                    setOrders(normalized);
-                }
+                const data = await api.get('/orders/');
+                const normalized = data.map(o => ({
+                    ...o,
+                    status: o.status ? (o.status.charAt(0).toUpperCase() + o.status.slice(1).toLowerCase()) : 'Pending'
+                }));
+                setOrders(normalized);
             } catch (err) {
                 console.error("Failed to fetch orders:", err);
             }
@@ -189,18 +185,12 @@ export default function AdminOrders() {
     async function handleUpdateStatus(orderId, nextStatus) {
         try {
             const backendStatus = nextStatus.toUpperCase();
-            const res = await fetch(`${API_URL}/orders/${orderId}/status`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: backendStatus })
-            });
-            if (res.ok) {
-                const updatedOrder = await res.json();
-                updatedOrder.status = updatedOrder.status ? (updatedOrder.status.charAt(0).toUpperCase() + updatedOrder.status.slice(1).toLowerCase()) : 'Pending';
-                setOrders(prev => prev.map(o => o.id === orderId ? updatedOrder : o));
-            }
+            const updatedOrder = await api.put(`/orders/${orderId}/status`, { status: backendStatus });
+            updatedOrder.status = updatedOrder.status ? (updatedOrder.status.charAt(0).toUpperCase() + updatedOrder.status.slice(1).toLowerCase()) : 'Pending';
+            setOrders(prev => prev.map(o => o.id === orderId ? updatedOrder : o));
         } catch (err) {
             console.error("Failed to update status:", err);
+            alert(`Failed to update status. ${err.message}`);
         }
     }
 

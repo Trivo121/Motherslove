@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { categoryPathLabel } from '../../data/categories.js';
+import { api } from '../../services/api.js';
 
 
 /* =========================================================================
@@ -212,8 +213,6 @@ function ProductCard({ product, onEdit, onDelete }) {
 
 
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
-
 /* ---------- Page ---------- */
 export default function AdminProducts() {
     const navigate = useNavigate();
@@ -225,11 +224,7 @@ export default function AdminProducts() {
     useEffect(() => {
         async function fetchProducts() {
             try {
-                const res = await fetch(`${API_URL}/products`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setProducts(data);
-                }
+                setProducts(await api.get('/products'));
             } catch (err) {
                 console.error("Failed to fetch products:", err);
             } finally {
@@ -242,16 +237,11 @@ export default function AdminProducts() {
     async function confirmDelete() {
         if (!deleteTarget) return;
         try {
-            const res = await fetch(`${API_URL}/products/${deleteTarget.id}`, {
-                method: 'DELETE'
-            });
-            if (res.ok) {
-                setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-            } else {
-                alert("Failed to delete product.");
-            }
+            await api.del(`/products/${deleteTarget.id}`);
+            setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
         } catch (err) {
             console.error(err);
+            alert(`Failed to delete product. ${err.message}`);
         } finally {
             setDeleteTarget(null);
         }

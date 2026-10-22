@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PRODUCT_SIZES, PRODUCT_TAGS } from './ProductData';
 import { CATEGORY_OPTIONS, DEFAULT_CATEGORY, toFormCategory } from '../../data/categories.js';
+import { api } from '../../services/api.js';
 
 /* =========================================================================
    SUPABASE WIRING
@@ -23,14 +24,10 @@ import { CATEGORY_OPTIONS, DEFAULT_CATEGORY, toFormCategory } from '../../data/c
      const publicUrl = supabase.storage.from('product-images').getPublicUrl(`${id}.jpg`);
    ========================================================================= */
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
-
 const uploadToImageKit = async (file) => {
   try {
-    const authResponse = await fetch(`${API_URL}/images/auth`); 
-    if (!authResponse.ok) throw new Error("Could not fetch upload authorization");
-    
-    const authData = await authResponse.json();
+    // Admin-only endpoint: it mints a short-lived ImageKit upload signature.
+    const authData = await api.get('/images/auth');
 
     const formData = new FormData();
     formData.append("file", file);
@@ -55,7 +52,7 @@ const uploadToImageKit = async (file) => {
     return uploadResult.url; 
   } catch (error) {
     console.error("Error handling image upload:", error);
-    alert("Image upload failed. Please try again.");
+    alert(`Image upload failed. ${error.message}`);
     return null;
   }
 };
@@ -145,12 +142,7 @@ export default function AdminProductForm() {
         
         async function fetchProduct() {
             try {
-                const res = await fetch(`${API_URL}/products/${productId}`);
-                if (!res.ok) {
-                    setNotFound(true);
-                    return;
-                }
-                const product = await res.json();
+                const product = await api.get(`/products/${productId}`);
                 setForm({
                     name: product.name,
                     price: String(product.price),
@@ -277,22 +269,17 @@ export default function AdminProductForm() {
                 tags: form.tags,
             };
 
-            const url = isEditing ? `${API_URL}/products/${productId}` : `${API_URL}/products`;
-            const method = isEditing ? 'PUT' : 'POST';
-
-            const res = await fetch(url, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            if (!res.ok) throw new Error("Failed to save product");
+            if (isEditing) {
+                await api.put(`/products/${productId}`, payload);
+            } else {
+                await api.post('/products', payload);
+            }
 
             setSuccess(true);
             setTimeout(() => navigate('/admin/products'), 1400);
         } catch (err) {
             console.error(err);
-            alert("Error saving product");
+            alert(`Error saving product. ${err.message}`);
         } finally {
             setSaving(false);
         }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { STATUS_STEPS, STATUS_FLOW, STATUS_CONFIG } from './orderData';
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+import { api } from '../../services/api.js';
 /* ---------- Icons ---------- */
 const I = ({ children, size = 18, className = '' }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
@@ -163,18 +163,11 @@ export default function AdminOrderDetail() {
         async function fetchOrder() {
             setLoading(true);
             try {
-                const resList = await fetch(`${API_URL}/orders`);
-                if (resList.ok) {
-                    const listData = await resList.json();
-                    setOrdersList(listData);
-                }
+                setOrdersList(await api.get('/orders/'));
 
-                const res = await fetch(`${API_URL}/orders/${orderId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setOrder(data);
-                    setStatus(data.status);
-                }
+                const data = await api.get(`/orders/${orderId}`);
+                setOrder(data);
+                setStatus(data.status);
             } catch (err) {
                 console.error("Failed to fetch order details:", err);
             } finally {
@@ -211,25 +204,15 @@ export default function AdminOrderDetail() {
 
     async function handleConfirmStatus() {
         try {
-            const res = await fetch(`${API_URL}/orders/${orderId}/status`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: nextStatus })
-            });
-
-            if (res.ok) {
-                const updatedOrder = await res.json();
-                setOrder(updatedOrder);
-                setStatus(updatedOrder.status);
-                setShowConfirm(false);
-                setToast(`Status updated to "${updatedOrder.status}"`);
-            } else {
-                console.error("Failed to update status");
-                setShowConfirm(false);
-            }
+            const updatedOrder = await api.put(`/orders/${orderId}/status`, { status: nextStatus });
+            setOrder(updatedOrder);
+            setStatus(updatedOrder.status);
+            setShowConfirm(false);
+            setToast(`Status updated to "${updatedOrder.status}"`);
         } catch (err) {
             console.error(err);
             setShowConfirm(false);
+            setToast(`Could not update status. ${err.message}`);
         }
     }
 
