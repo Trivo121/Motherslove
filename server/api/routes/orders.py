@@ -6,12 +6,27 @@ from typing import List
 from core.database import get_db
 from models.order import Order, OrderItem, OrderStatus
 from models.product import Product
+from models.user import Profile
 from schemas.order import OrderCreate, OrderResponse, OrderStatusUpdate
+from api.deps import get_current_admin
 
 router = APIRouter()
 
 FREE_SHIPPING_THRESHOLD = 999
 SHIPPING_COST = 0
+
+# Legal status moves, mirroring STATUS_FLOW in the admin UI
+# (client/src/pages/Admin/orderData.js). Without this, any status could jump
+# to any other — CANCELLED straight to DELIVERED, or PENDING to DELIVERED
+# without a payment ever being recorded.
+ALLOWED_STATUS_TRANSITIONS = {
+    OrderStatus.PENDING: {OrderStatus.PROCESSING, OrderStatus.CANCELLED},
+    OrderStatus.PROCESSING: {OrderStatus.SHIPPED, OrderStatus.CANCELLED},
+    # A shipment can still be lost or refused in transit.
+    OrderStatus.SHIPPED: {OrderStatus.DELIVERED, OrderStatus.CANCELLED},
+    OrderStatus.DELIVERED: set(),
+    OrderStatus.CANCELLED: set(),
+}
 
 @router.post("/checkout", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 def checkout_cart(order_data: OrderCreate, db: Session = Depends(get_db)):
@@ -23,22 +38,46 @@ def checkout_cart(order_data: OrderCreate, db: Session = Depends(get_db)):
     if not order_data.items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
-    subtotal = 0
-    db_items = []
-    
-    # 1. Validation & Calculation loop
+    # 1. Collapse the cart.
+    #
+    # Identical lines (same product, size and colour) are summed into one, and
+    # the quantity requested for each *product* is totalled across every line.
+    # Both matter: the stock check below has to see the full amount asked for,
+    # or a cart that lists one product on several lines would pass each check
+    # individually and then decrement stock once per line.
+    merged_lines: dict[tuple, int] = {}
+    requested_per_product: dict[UUID, int] = {}
     for item in order_data.items:
-        product = db.query(Product).filter(Product.id == item.product_id).first()
-        
+        key = (item.product_id, item.size, item.color)
+        merged_lines[key] = merged_lines.get(key, 0) + item.quantity
+        requested_per_product[item.product_id] = (
+            requested_per_product.get(item.product_id, 0) + item.quantity
+        )
+
+    # 2. Load each product once, then validate against the totals.
+    products = {
+        p.id: p
+        for p in db.query(Product).filter(Product.id.in_(list(requested_per_product.keys()))).all()
+    }
+
+    for product_id, total_quantity in requested_per_product.items():
+        product = products.get(product_id)
+
         if not product:
-            raise HTTPException(status_code=404, detail=f"Product with ID {item.product_id} not found")
-            
+            raise HTTPException(status_code=404, detail=f"Product with ID {product_id} not found")
+
         if not product.published:
             raise HTTPException(status_code=400, detail=f"Product {product.name} is not available")
-            
-        if product.stock < item.quantity:
+
+        if product.stock < total_quantity:
             raise HTTPException(status_code=400, detail=f"Insufficient stock for {product.name}. Available: {product.stock}")
-            
+
+    # 3. Price the collapsed lines.
+    subtotal = 0
+    db_items = []
+    for (product_id, size, color), quantity in merged_lines.items():
+        product = products[product_id]
+
         # Charge the sale price when the product is on sale. This rule must
         # mirror the storefront (see CartContext), otherwise the customer is
         # billed a different amount than the one shown at checkout.
@@ -49,22 +88,22 @@ def checkout_cart(order_data: OrderCreate, db: Session = Depends(get_db)):
         )
 
         # Add to true subtotal using the effective DB price
-        subtotal += unit_price * item.quantity
-        
+        subtotal += unit_price * quantity
+
         # Save reference for item creation
         db_items.append({
             "product": product,
-            "quantity": item.quantity,
-            "size": item.size,
-            "color": item.color,
+            "quantity": quantity,
+            "size": size,
+            "color": color,
             "price_at_purchase": unit_price
         })
 
-    # 2. Compute final totals
+    # 4. Compute final totals
     shipping_cost = 0 if subtotal >= FREE_SHIPPING_THRESHOLD else SHIPPING_COST
     total_amount = subtotal + shipping_cost
 
-    # 3. Create Order
+    # 5. Create Order
     new_order = Order(
         subtotal=subtotal,
         shipping_cost=shipping_cost,
@@ -84,7 +123,7 @@ def checkout_cart(order_data: OrderCreate, db: Session = Depends(get_db)):
     db.add(new_order)
     db.flush() # flush to generate new_order.id
 
-    # 4. Create Order Items & Decrement Stock
+    # 6. Create Order Items & Decrement Stock
     for item_data in db_items:
         product = item_data["product"]
         
@@ -104,7 +143,7 @@ def checkout_cart(order_data: OrderCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_order)
     
-    # 5. Create Razorpay Order
+    # 7. Create Razorpay Order
     import razorpay
     from core.config import settings
     
@@ -181,9 +220,13 @@ def verify_payment(payload: PaymentVerification, background_tasks: BackgroundTas
 
 
 @router.get("/", response_model=List[OrderResponse])
-def get_all_orders(db: Session = Depends(get_db)):
+def get_all_orders(
+    db: Session = Depends(get_db),
+    admin: Profile = Depends(get_current_admin),
+):
     """
-    Retrieve all orders (admin functionality).
+    Retrieve all orders. Admin only — this exposes every customer's
+    name, email, phone and shipping address.
     """
     orders = db.query(Order).options(
         joinedload(Order.items).joinedload(OrderItem.product)
@@ -192,9 +235,16 @@ def get_all_orders(db: Session = Depends(get_db)):
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
-def get_order_by_id(order_id: UUID, db: Session = Depends(get_db)):
+def get_order_by_id(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    admin: Profile = Depends(get_current_admin),
+):
     """
-    Retrieve a specific order by ID.
+    Retrieve a specific order by ID. Admin only.
+
+    Customers read their own orders through GET /users/me/orders, which is
+    scoped to the authenticated user.
     """
     order = db.query(Order).options(
         joinedload(Order.items).joinedload(OrderItem.product)
@@ -207,9 +257,16 @@ def get_order_by_id(order_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.put("/{order_id}/status", response_model=OrderResponse)
-def update_order_status(order_id: UUID, status_update: OrderStatusUpdate, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def update_order_status(
+    order_id: UUID,
+    status_update: OrderStatusUpdate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    admin: Profile = Depends(get_current_admin),
+):
     """
-    Update the status of a specific order.
+    Update the status of a specific order. Admin only — this also emails
+    the customer.
     """
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
@@ -218,8 +275,18 @@ def update_order_status(order_id: UUID, status_update: OrderStatusUpdate, backgr
     try:
         new_status = OrderStatus(status_update.status)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid order status")
-        
+        valid = ", ".join(s.value for s in OrderStatus)
+        raise HTTPException(status_code=400, detail=f"Invalid order status. Expected one of: {valid}")
+
+    if new_status != order.status:
+        allowed = ALLOWED_STATUS_TRANSITIONS.get(order.status, set())
+        if new_status not in allowed:
+            allowed_text = ", ".join(sorted(s.value for s in allowed)) or "nothing (this is a final status)"
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot move an order from {order.status.value} to {new_status.value}. Allowed: {allowed_text}",
+            )
+
     order.status = new_status
     db.commit()
     

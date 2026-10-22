@@ -1,12 +1,18 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 from uuid import UUID
 from datetime import datetime
 from schemas.product import ProductOut
 
+# Upper bound per cart line. Stock is still checked separately; this only
+# stops a single request asking for an implausible quantity.
+MAX_QUANTITY_PER_LINE = 20
+
 class OrderItemCreate(BaseModel):
     product_id: UUID
-    quantity: int
+    # ge=1 is load-bearing: a negative quantity would subtract from the order
+    # subtotal and inflate stock, which allowed near-free orders.
+    quantity: int = Field(ge=1, le=MAX_QUANTITY_PER_LINE)
     size: Optional[str] = None
     color: Optional[str] = None
 
@@ -40,7 +46,11 @@ class OrderResponse(BaseModel):
     shipping_cost: int
     total_amount: int
     status: str
+    # Exposed so the admin UI can tell a genuinely paid order from one that
+    # only reached PROCESSING: a real payment always has a payment id.
+    payment_method: Optional[str] = None
     razorpay_order_id: Optional[str] = None
+    razorpay_payment_id: Optional[str] = None
     shipping_name: str
     shipping_email: str
     shipping_phone: str

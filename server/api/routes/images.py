@@ -1,6 +1,9 @@
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from imagekitio import ImageKit
+
+from models.user import Profile
+from api.deps import get_current_admin
 
 router = APIRouter()
 
@@ -13,7 +16,11 @@ imagekit = ImageKit(
 )
 
 @router.get("/auth")
-def get_imagekit_auth():
+def get_imagekit_auth(admin: Profile = Depends(get_current_admin)):
+    """
+    Mint a short-lived ImageKit upload signature. Admin only — anyone holding
+    these parameters can upload to our ImageKit account.
+    """
     try:
         # Generates a dict containing: token, expire, and signature
         auth_params = imagekit.get_authentication_parameters()
