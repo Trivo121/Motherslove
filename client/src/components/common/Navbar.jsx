@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.PNG';
 import { useAuth } from '../../context/AuthContext';
+import { SALE, SALE_FILTER_KEY, isSaleLive } from '../../data/sale.js';
 
 const Icon = ({ children, size = 20, className = '' }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -63,6 +64,7 @@ export default function Navbar({ cartCount = 0 }) {
     /* The sale strip fades away as soon as the page moves, and comes back
        when you return to the top. */
     const [scrolled, setScrolled] = useState(false);
+    const saleLive = isSaleLive();
 
     useEffect(() => {
         const onScroll = () => setScrolled(window.scrollY > 8);
@@ -83,23 +85,35 @@ export default function Navbar({ cartCount = 0 }) {
     return (
         <div className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] bg-white">
             {/* Utility Bar — fades out and collapses once the page is scrolled */}
+            {saleLive && (
             <div
                 aria-hidden={scrolled}
-                className={`bg-[#FDF6F3] text-[#737373] text-[10px] sm:text-[11px] font-avenir tracking-widest px-4 md:px-10 grid grid-cols-[1fr_auto_1fr] items-center overflow-hidden transition-all duration-300 ease-out motion-reduce:transition-none ${scrolled
+                className={`bg-[#22303A] text-[#DCE7F1] text-[10px] sm:text-[11px] font-avenir tracking-widest px-4 md:px-10 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center overflow-hidden transition-all duration-300 ease-out motion-reduce:transition-none ${scrolled
                     ? 'max-h-0 py-0 opacity-0 pointer-events-none border-b-0'
-                    : 'max-h-12 py-2 opacity-100 border-b border-[#2D3329]/5'
+                    : 'max-h-12 py-2 opacity-100 border-b border-white/5'
                     }`}
             >
-                <div className="text-left">
-                    <span className="font-light">SALE ONGOING</span>
+                {/* On a phone the centre column is gone, so the 50% message
+                    joins the label instead of being dropped. */}
+                <div className="text-left uppercase font-light whitespace-nowrap">
+                    <span>{SALE.name}</span>
+                    <span className="sm:hidden"> · Up to {SALE.discountValue} off</span>
                 </div>
-                <div className="flex justify-center">
-                    <span className="hidden sm:inline font-light whitespace-nowrap">UP TO 50% OFF ON SELECTED PRODUCTS</span>
+                <div className="hidden sm:flex justify-center">
+                    <span className="font-light whitespace-nowrap">UP TO {SALE.discountValue} OFF ON SELECTED PRODUCTS</span>
                 </div>
                 <div className="text-right">
-                    <button onClick={() => navigate('/shop')} tabIndex={scrolled ? -1 : 0} className="hover:text-[#A96142] transition-colors uppercase font-light text-[10px] cursor-pointer">Shop Sale</button>
+                    {/* Negative margin stretches the tap area to the full height of the strip */}
+                    <button
+                        onClick={() => navigate('/shop', { state: { category: SALE_FILTER_KEY } })}
+                        tabIndex={scrolled ? -1 : 0}
+                        className="-my-2 py-2 pl-4 [@media(hover:hover)]:hover:text-white active:text-white transition-colors uppercase font-normal text-[10px] cursor-pointer touch-manipulation"
+                    >
+                        Shop Sale
+                    </button>
                 </div>
             </div>
+            )}
 
             <nav className="grid grid-cols-[1fr_auto_1fr] items-center px-4 md:px-10 py-4 md:py-5 bg-white border-b border-[#2D3329]/5 relative">
                 <div className="flex items-center gap-4">

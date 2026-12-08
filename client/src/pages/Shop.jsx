@@ -3,7 +3,8 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
-import { buildShopFilters, matchesCategory, categoryLabel } from '../data/categories.js';
+import { buildShopFilters, matchesCategory, categoryLabel, ALL_KEY } from '../data/categories.js';
+import { SALE, SALE_FILTER_KEY, isSaleLive, isOnSale, discountPercent } from '../data/sale.js';
 
 /* =========================================================================
    Note on the filename: this is the "All Products" catalog/shop page from
@@ -122,6 +123,11 @@ function ProductCard({ product, index }) {
                             {product.badge}
                         </span>
                     )}
+                    {isSaleLive() && discountPercent(product) && (
+                        <span className="absolute top-3 right-3 z-10 bg-[#22303A] text-[#EEF2F6] text-xs font-avenir tracking-wide px-3 py-1">
+                            -{discountPercent(product)}%
+                        </span>
+                    )}
                     <img
                         src={product.img}
                         alt={product.name}
@@ -193,11 +199,31 @@ export default function AllProductsPage() {
         }
     }, [location.state?.category]);
 
-    const filters = useMemo(() => buildShopFilters(products), [products]);
+    /* The Sale pill sits right after "All Products", and only exists while the
+       sale preset is live and at least one product actually has a sale price —
+       so it can never lead to an empty page. */
+    const saleLive = isSaleLive();
+    const hasSaleProducts = useMemo(() => products.some(isOnSale), [products]);
+    const showSalePill = saleLive && hasSaleProducts;
+
+    const filters = useMemo(() => {
+        const base = buildShopFilters(products);
+        if (!showSalePill) return base;
+        return [base[0], { key: SALE_FILTER_KEY, label: SALE.name }, ...base.slice(1)];
+    }, [products, showSalePill]);
+
+    /* A stale "sale" selection (sale ended, or nothing discounted) falls back
+       to everything rather than showing a blank grid. Products load async, so
+       only fall back once they're in. */
+    const effectiveFilter =
+        activeFilter === SALE_FILTER_KEY && !loading && !showSalePill ? ALL_KEY : activeFilter;
 
     const visibleProducts = useMemo(
-        () => products.filter((p) => matchesCategory(p.category, activeFilter)),
-        [products, activeFilter],
+        () =>
+            effectiveFilter === SALE_FILTER_KEY
+                ? products.filter(isOnSale)
+                : products.filter((p) => matchesCategory(p.category, effectiveFilter)),
+        [products, effectiveFilter],
     );
 
     return (
@@ -211,7 +237,7 @@ export default function AllProductsPage() {
 
             <div className="flex flex-wrap items-center justify-center gap-3 px-6 md:px-10 pb-12">
                 {filters.map((f) => (
-                    <FilterPill key={f.key} item={f} activeFilter={activeFilter} onSelect={setActiveFilter} />
+                    <FilterPill key={f.key} item={f} activeFilter={effectiveFilter} onSelect={setActiveFilter} />
                 ))}
             </div>
 

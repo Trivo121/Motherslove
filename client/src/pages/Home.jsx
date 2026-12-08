@@ -1,19 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import banner from '../assets/banner.png';
-import unique1 from '../assets/unique/Unique1.PNG';
-import unique2 from '../assets/unique/unique2.PNG';
-import unique3 from '../assets/unique/unique3.PNG';
-import unique4 from '../assets/unique/unique 4.PNG';
-import tshirtCover from '../assets/tshirt.jpg';
-import shirtCover from '../assets/shirt.jpg';
-import trouserCover from '../assets/trousers.jpg';
+import formalCover from '../assets/covers/formal.webp';
+import casualCover from '../assets/covers/casual.webp';
+import tshirtCover from '../assets/covers/tshirt.jpg';
+import hoodieCover from '../assets/covers/hoodie.jpg';
+import sweatshirtCover from '../assets/covers/sweatshirt.jpg';
 import capCover from '../assets/cap.png';
-import sweatshirtCover from '../assets/sweatshirtt.jpg';
-import hoodieCover from '../assets/hoodie.jpg';
 import Navbar from '../components/common/Navbar.jsx';
 import Footer from '../components/common/Footer.jsx';
+import SaleBanner from '../components/common/SaleBanner.jsx';
 import { categoryLabel } from '../data/categories.js';
+import { isSaleLive, discountPercent } from '../data/sale.js';
 
 /* ---------- Inline icons (no external icon package) ---------- */
 const Icon = ({ children, size = 20, className = '' }) => (
@@ -84,31 +82,70 @@ const HomePage = () => {
         setIsVisible(true);
     }, []);
 
-    /* `target` must be a key from ../data/categories.js — it's handed to the
-       shop as the active filter. 'tshirts' is the group key, so that tile
-       covers both Unique and Official prints.
+    /* Tile order is the order on the page:
+       formal, casual, t-shirt, hoodie, sweatshirt, caps.
 
-       Every cover is a studio shot on a white or cream backdrop, so labels
-       default to the brand dark. Set textColor to override if a future cover
-       is dark enough to carry white. */
+       `target` must be a key from ../data/categories.js — it's handed to the
+       shop as the active filter. 'tshirts' is the group key, so that tile
+       covers both Unique and Official prints. The formal tile opens the
+       Trousers filter and the casual tile opens Shirts — the shop has no
+       "formal"/"casual" categories of its own.
+
+       `photo` tiles are lifestyle shots, so they get a dark scrim and white
+       label to stay readable whatever is behind the text. The caps tile is
+       still its original studio cover, so it keeps the dark label with no
+       scrim. `focus` is the object-position that keeps the model's face and
+       outfit in frame when the portrait photo is cropped to a tile. */
     const categories = [
+        {
+            label: 'Shop Formal',
+            img: formalCover,
+            target: 'pants',
+            photo: true,
+            focus: '58% 22%',
+            width: 1413,
+            height: 2000,
+            alt: 'Model in a white shirt and grey pleated trousers, reading',
+        },
+        {
+            label: 'Shop Casual',
+            img: casualCover,
+            target: 'shirts',
+            photo: true,
+            focus: '45% 40%',
+            width: 1440,
+            height: 1932,
+            alt: 'Model in a navy linen shirt and white trousers on marble steps',
+        },
         {
             label: 'Shop T-Shirts',
             img: tshirtCover,
             target: 'tshirts',
-            bgColor: 'bg-[#EEF2F6]',
+            photo: true,
+            focus: '52% 30%',
+            width: 1440,
+            height: 1920,
+            alt: 'Model in a white M4 t-shirt and black wide-leg trousers, walking',
         },
         {
-            label: 'Shop Shirts',
-            img: shirtCover,
-            target: 'shirts',
-            bgColor: 'bg-[#F1EFEB]',
+            label: 'Shop Hoodies',
+            img: hoodieCover,
+            target: 'hoodies',
+            photo: true,
+            focus: '50% 35%',
+            width: 1122,
+            height: 1402,
+            alt: 'Model in a white Motherslove hoodie on a Paris bridge',
         },
         {
-            label: 'Shop Trousers',
-            img: trouserCover,
-            target: 'pants',
-            bgColor: 'bg-[#F2F2F2]',
+            label: 'Shop Sweatshirts',
+            img: sweatshirtCover,
+            target: 'sweatshirts',
+            photo: true,
+            focus: '45% 45%',
+            width: 1024,
+            height: 1536,
+            alt: 'Model in a dark sweatshirt and jeans, looking back over his shoulder',
         },
         {
             label: 'Shop Caps',
@@ -116,19 +153,9 @@ const HomePage = () => {
             target: 'caps',
             bgColor: 'bg-[#EDEDEB]',
         },
-        {
-            label: 'Shop Sweatshirts',
-            img: sweatshirtCover,
-            target: 'sweatshirts',
-            bgColor: 'bg-[#F1EDE7]',
-        },
-        {
-            label: 'Shop Hoodies',
-            img: hoodieCover,
-            target: 'hoodies',
-            bgColor: 'bg-[#DCE7F1]',
-        },
     ];
+
+    const saleLive = isSaleLive();
 
     const [featuredProducts, setFeaturedProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -181,14 +208,16 @@ const HomePage = () => {
             <Navbar />
 
             {/* Hero */}
-            <header className="px-6 md:px-10 py-24 text-center bg-white">
+            <header className="px-6 md:px-10 py-12 sm:py-16 md:py-20 text-center bg-white">
                 {/* Brand mark stays inside the h1 so the page keeps a real
                     heading for search engines and screen readers. */}
                 <h1 className="flex justify-center">
+                    {/* Half the previous size at every breakpoint:
+                        was h-28 / h-36 / h-44 / h-52 (7 / 9 / 11 / 13rem). */}
                     <img
                         src={banner}
                         alt="Mother's Love"
-                        className="h-28 sm:h-36 md:h-44 lg:h-52 w-auto object-contain"
+                        className="h-14 sm:h-[4.5rem] md:h-[5.5rem] lg:h-[6.5rem] w-auto object-contain"
                     />
                 </h1>
                 <div className="h-px max-w-lg mx-auto my-7 bg-gradient-to-r from-transparent via-[#2D3329]/25 to-transparent" />
@@ -198,24 +227,52 @@ const HomePage = () => {
                 <PrimaryButton onClick={() => navigate('/shop')}>Shop Now</PrimaryButton>
             </header>
 
-            {/* Category grid — 2x2 on desktop, stacked on mobile */}
-            <section className="grid grid-cols-1 md:grid-cols-2">
-                {categories.map((cat) => (
-                    <div
+            {/* Winter sale banner (renders nothing when the preset is off) */}
+            <SaleBanner />
+
+            {/* Category grid — one column on phones, 2 on tablets, 3 on desktop.
+                Every tile is 4:5 portrait, which is what the cover photos are
+                shot in, so on a phone each one fills the screen width and is
+                barely cropped. Tiles are real links so they are keyboard- and
+                screen-reader-friendly and long-press / open-in-new-tab work. */}
+            <section aria-label="Shop by category" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1 md:gap-1.5 bg-white">
+                {categories.map((cat, i) => (
+                    <Link
                         key={cat.label}
-                        onClick={() => navigate('/shop', { state: { category: cat.target } })}
-                        className={`group relative h-[480px] md:h-[620px] overflow-hidden block ${cat.bgColor} cursor-pointer`}
+                        to="/shop"
+                        state={{ category: cat.target }}
+                        aria-label={cat.label}
+                        className={`group relative block aspect-[4/5] overflow-hidden ${cat.bgColor || 'bg-[#E9E9E7]'} [-webkit-tap-highlight-color:transparent] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A96142]`}
                     >
                         <img
                             src={cat.img}
-                            alt={cat.label}
-                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                            alt={cat.alt || cat.label}
+                            width={cat.width}
+                            height={cat.height}
+                            /* The first tile is near the top of the page on a phone, so load it
+                               eagerly; the rest wait until they scroll close. */
+                            loading={i === 0 ? 'eager' : 'lazy'}
+                            decoding="async"
+                            sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                            style={cat.focus ? { objectPosition: cat.focus } : undefined}
+                            className="absolute inset-0 w-full h-full object-cover [@media(hover:hover)]:group-hover:scale-105 group-active:scale-[1.02] transition-transform duration-700 ease-out motion-reduce:transition-none"
                         />
-                        <div className={`absolute left-8 bottom-8 flex items-center gap-2 ${cat.textColor || 'text-[#2D3329]'} font-avenir text-sm tracking-widest uppercase font-normal z-10`}>
+
+                        {/* Scrim: lifts the white label off bright backdrops (marble steps, pale walls) */}
+                        {cat.photo && (
+                            <div
+                                aria-hidden="true"
+                                className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 via-black/20 to-transparent pointer-events-none"
+                            />
+                        )}
+
+                        <div
+                            className={`absolute left-5 bottom-5 sm:left-8 sm:bottom-8 flex items-center gap-2 ${cat.photo ? 'text-white' : (cat.textColor || 'text-[#2D3329]')} font-avenir text-sm tracking-widest uppercase font-normal z-10`}
+                        >
                             {cat.label}
-                            <ArrowIcon size={16} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                            <ArrowIcon size={16} className="[@media(hover:hover)]:group-hover:translate-x-1 [@media(hover:hover)]:group-hover:-translate-y-1 transition-transform" />
                         </div>
-                    </div>
+                    </Link>
                 ))}
             </section>
 
@@ -259,6 +316,9 @@ const HomePage = () => {
                                     {p.badge && (
                                         <span className="absolute top-3 left-3 bg-[#A96142] text-white text-[10px] tracking-wider px-2.5 py-1 font-avenir">{p.badge}</span>
                                     )}
+                                    {saleLive && discountPercent(p) && (
+                                        <span className="absolute top-3 right-3 bg-[#22303A] text-[#EEF2F6] text-[10px] tracking-wider px-2.5 py-1 font-avenir">-{discountPercent(p)}%</span>
+                                    )}
                                 </div>
                                 <h3 className="font-avenir text-sm text-[#2D3329] group-hover:text-[#A96142] transition-colors">{p.name}</h3>
                                 <p className="font-avenir text-sm mt-1">
@@ -297,7 +357,8 @@ const HomePage = () => {
             <Footer />
 
             {/* Chat Widget Button */}
-            <div className="fixed bottom-6 right-6 z-50">
+            {/* Offsets respect the iPhone home indicator / Android gesture bar */}
+            <div className="fixed right-4 bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6 z-50">
                 {!chatOpen ? (
                     <button
                         onClick={() => setChatOpen(true)}
@@ -309,7 +370,7 @@ const HomePage = () => {
                         </svg>
                     </button>
                 ) : (
-                    <div className="w-80 h-96 bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden border border-[#2D3329]/10 animate-fade-in">
+                    <div className="w-[calc(100vw-2rem)] max-w-80 h-96 max-h-[70vh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden border border-[#2D3329]/10 animate-fade-in">
                         {/* Chat Header */}
                         <div className="bg-[#A96142] text-white px-4 py-3 flex items-center justify-between">
                             <div className="flex items-center gap-2">
