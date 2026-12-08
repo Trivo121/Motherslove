@@ -21,3 +21,96 @@
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* =========================================================================
+   Winter sale motion
+
+   Deliberately sparse: slow, low-contrast, and transform/opacity only, so it
+   runs on the compositor and costs a phone almost nothing. Three things move
+   in total: a soft sheen across the top strip, a slowly turning snowflake
+   beside its label, and a few flakes drifting down the sale banner (which
+   also eases its copy in once, as it scrolls into view).
+
+   Everything below is switched off for anyone whose device asks for reduced
+   motion — see the last block.
+   ========================================================================= */
+
+/* Top strip: a pale band glides across, then rests for a few seconds. */
+@keyframes sale-sheen {
+  0%, 60% { transform: translateX(-130%); }
+  100%    { transform: translateX(330%); }
+}
+.sale-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 32%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 0%, rgba(220, 231, 241, 0.13) 50%, transparent 100%);
+  animation: sale-sheen 11s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+
+/* Top strip: one tiny snowflake, a full turn every half minute. */
+@keyframes sale-spin {
+  to { transform: rotate(360deg); }
+}
+.sale-spin {
+  animation: sale-spin 30s linear infinite;
+}
+
+/* The strip collapses when the page scrolls; no point animating it unseen. */
+[data-paused="true"] .sale-sheen,
+[data-paused="true"] .sale-spin {
+  animation-play-state: paused;
+}
+
+/* Banner: flakes fall from above the top edge to past the bottom, drifting a
+   touch sideways, fading in and out at the ends so none pops into view.
+   --fall is a little more than the banner's height. */
+@keyframes sale-snow {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  12%  { opacity: var(--o, 0.5); }
+  88%  { opacity: var(--o, 0.5); }
+  100% { transform: translate3d(var(--sway, 12px), var(--fall, 640px), 0); opacity: 0; }
+}
+.sale-flake {
+  position: absolute;
+  top: -8px;
+  border-radius: 9999px;
+  background: #eef2f6;
+  animation: sale-snow linear infinite;
+  animation-play-state: paused;
+}
+[data-inview="true"] .sale-flake {
+  animation-play-state: running;
+}
+
+/* Banner copy: eases up into place once, staggered by --d. */
+.sale-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+              transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: var(--d, 0ms);
+}
+[data-seen="true"] .sale-reveal {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sale-sheen,
+  .sale-flake {
+    display: none;
+  }
+  .sale-spin {
+    animation: none;
+  }
+  .sale-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

@@ -24,7 +24,6 @@ export const SALE = {
     discountValue: '50%',
     headline: 'Up to 50% off',
     subline: 'Winter essentials, marked down on selected styles.',
-    cta: 'Shop the Sale',
 
     /* Optional window. ISO strings, e.g. '2026-12-01T00:00:00+05:30'.
        null = no limit on that side. */

@@ -152,10 +152,32 @@ const HomePage = () => {
             img: capCover,
             target: 'caps',
             bgColor: 'bg-[#EDEDEB]',
+            // Switched off for now. Delete this line (or set it to false) to
+            // bring the tile back — the grid re-balances itself.
+            hidden: true,
         },
     ];
 
+    const visibleCategories = categories.filter((cat) => !cat.hidden);
     const saleLive = isSaleLive();
+
+    /* The grid is 2 tiles wide on tablets (4 columns, each tile spans 2) and 3
+       on desktop (6 columns, each spans 2). When the count doesn't fill the
+       last row, nudge the stragglers so that row sits centred instead of
+       leaving a hole on the right. With 6 tiles nothing here applies. */
+    const tilePlacement = (i) => {
+        const n = visibleCategories.length;
+        const rem = n % 3;
+        const isLast = i === n - 1;
+        const cls = [];
+        if (isLast && n % 2 === 1) {
+            cls.push('md:col-start-2', rem === 1 ? 'lg:col-start-3' : 'lg:col-start-auto');
+        } else if (isLast && rem === 1) {
+            cls.push('lg:col-start-3');
+        }
+        if (i === n - 2 && rem === 2) cls.push('lg:col-start-2');
+        return cls.join(' ');
+    };
 
     const [featuredProducts, setFeaturedProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -235,14 +257,14 @@ const HomePage = () => {
                 shot in, so on a phone each one fills the screen width and is
                 barely cropped. Tiles are real links so they are keyboard- and
                 screen-reader-friendly and long-press / open-in-new-tab work. */}
-            <section aria-label="Shop by category" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1 md:gap-1.5 bg-white">
-                {categories.map((cat, i) => (
+            <section aria-label="Shop by category" className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-1 md:gap-1.5 bg-white">
+                {visibleCategories.map((cat, i) => (
                     <Link
                         key={cat.label}
                         to="/shop"
                         state={{ category: cat.target }}
                         aria-label={cat.label}
-                        className={`group relative block aspect-[4/5] overflow-hidden ${cat.bgColor || 'bg-[#E9E9E7]'} [-webkit-tap-highlight-color:transparent] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A96142]`}
+                        className={`group relative block md:col-span-2 ${tilePlacement(i)} aspect-[4/5] overflow-hidden ${cat.bgColor || 'bg-[#E9E9E7]'} [-webkit-tap-highlight-color:transparent] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A96142]`}
                     >
                         <img
                             src={cat.img}

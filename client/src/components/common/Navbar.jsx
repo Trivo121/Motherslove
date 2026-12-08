@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from '../../assets/logo.PNG';
 import { useAuth } from '../../context/AuthContext';
-import { SALE, SALE_FILTER_KEY, isSaleLive } from '../../data/sale.js';
+import { SALE, isSaleLive } from '../../data/sale.js';
 
 const Icon = ({ children, size = 20, className = '' }) => (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -88,30 +88,36 @@ export default function Navbar({ cartCount = 0 }) {
             {saleLive && (
             <div
                 aria-hidden={scrolled}
-                className={`bg-[#22303A] text-[#DCE7F1] text-[10px] sm:text-[11px] font-avenir tracking-widest px-4 md:px-10 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center overflow-hidden transition-all duration-300 ease-out motion-reduce:transition-none ${scrolled
+                data-paused={scrolled}
+                className={`relative bg-[#22303A] text-[#DCE7F1] text-[10px] sm:text-[11px] font-avenir tracking-widest px-4 md:px-10 flex items-center justify-center gap-2.5 overflow-hidden transition-all duration-300 ease-out motion-reduce:transition-none ${scrolled
                     ? 'max-h-0 py-0 opacity-0 pointer-events-none border-b-0'
                     : 'max-h-12 py-2 opacity-100 border-b border-white/5'
                     }`}
             >
-                {/* On a phone the centre column is gone, so the 50% message
-                    joins the label instead of being dropped. */}
-                <div className="text-left uppercase font-light whitespace-nowrap">
+                {/* Soft sheen that glides across now and then (see index.css) */}
+                <span aria-hidden="true" className="sale-sheen" />
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width={11}
+                    height={11}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    className="sale-spin shrink-0 opacity-80"
+                >
+                    <path d="M12 2v20M3.34 7l17.32 10M3.34 17L20.66 7" />
+                </svg>
+
+                {/* One centred line. On a phone the 50% joins the label;
+                    from sm up there is room for the full sentence. */}
+                <p className="relative uppercase font-light whitespace-nowrap">
                     <span>{SALE.name}</span>
                     <span className="sm:hidden"> · Up to {SALE.discountValue} off</span>
-                </div>
-                <div className="hidden sm:flex justify-center">
-                    <span className="font-light whitespace-nowrap">UP TO {SALE.discountValue} OFF ON SELECTED PRODUCTS</span>
-                </div>
-                <div className="text-right">
-                    {/* Negative margin stretches the tap area to the full height of the strip */}
-                    <button
-                        onClick={() => navigate('/shop', { state: { category: SALE_FILTER_KEY } })}
-                        tabIndex={scrolled ? -1 : 0}
-                        className="-my-2 py-2 pl-4 [@media(hover:hover)]:hover:text-white active:text-white transition-colors uppercase font-normal text-[10px] cursor-pointer touch-manipulation"
-                    >
-                        Shop Sale
-                    </button>
-                </div>
+                    <span className="hidden sm:inline"> · Up to {SALE.discountValue} off on selected products</span>
+                </p>
             </div>
             )}
 
