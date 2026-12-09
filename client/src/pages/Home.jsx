@@ -87,9 +87,8 @@ const HomePage = () => {
 
        `target` must be a key from ../data/categories.js — it's handed to the
        shop as the active filter. 'tshirts' is the group key, so that tile
-       covers both Unique and Official prints. The formal tile opens the
-       Trousers filter and the casual tile opens Shirts — the shop has no
-       "formal"/"casual" categories of its own.
+       covers both Unique and Official prints. The formal and casual tiles
+       open the two Shirts sub-categories (Formals / Casuals).
 
        `photo` tiles are lifestyle shots, so they get a dark scrim and white
        label to stay readable whatever is behind the text. The caps tile is
@@ -100,7 +99,7 @@ const HomePage = () => {
         {
             label: 'Shop Formal',
             img: formalCover,
-            target: 'pants',
+            target: 'formal-shirts',
             photo: true,
             focus: '58% 22%',
             width: 1413,
@@ -110,7 +109,7 @@ const HomePage = () => {
         {
             label: 'Shop Casual',
             img: casualCover,
-            target: 'shirts',
+            target: 'casual-shirts',
             photo: true,
             focus: '45% 40%',
             width: 1440,

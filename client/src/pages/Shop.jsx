@@ -60,7 +60,8 @@ function FilterPill({ item, activeFilter, onSelect }) {
     if (item.subItems) {
         /* The parent pill is selectable in its own right: picking "T-Shirts"
            shows every t-shirt, and the sub-items narrow that down. */
-        const isActive = activeFilter === item.key || item.subItems.some(sub => sub.key === activeFilter);
+        const activeSub = item.subItems.find(sub => sub.key === activeFilter);
+        const isActive = activeFilter === item.key || Boolean(activeSub);
         return (
             <div
                 ref={wrapRef}
@@ -76,7 +77,12 @@ function FilterPill({ item, activeFilter, onSelect }) {
                         : 'bg-white border-[#2D3329]/25 text-[#2D3329] hover:border-[#A96142] hover:text-[#A96142]'
                         }`}
                 >
-                    {item.label}
+                    {/* Name the narrowed choice ("Shirts · Formals") — on a phone the
+                        sub-menu is closed, so this is the only cue you're filtered. */}
+                    <span>
+                        {item.label}
+                        {activeSub && <span className="opacity-80"> · {activeSub.label}</span>}
+                    </span>
                     <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={`ml-1 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
                 </button>
                 <div className={`absolute left-0 top-full w-48 bg-white border border-[#2D3329]/15 shadow-lg transition-all duration-200 z-50 flex-col ${open ? 'opacity-100 visible flex' : 'opacity-0 invisible hidden'}`}>

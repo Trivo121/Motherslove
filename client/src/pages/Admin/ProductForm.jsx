@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PRODUCT_SIZES, PRODUCT_TAGS } from './ProductData';
-import { CATEGORY_OPTIONS, DEFAULT_CATEGORY, toFormCategory } from '../../data/categories.js';
+import {
+    CATEGORY_OPTIONS, DEFAULT_CATEGORY, toFormCategory,
+    isGroupCategory, categoryLabel, subcategoryLabels,
+} from '../../data/categories.js';
 import { api } from '../../services/api.js';
 
 /* =========================================================================
@@ -136,6 +139,10 @@ export default function AdminProductForm() {
 
     const [imageFiles, setImageFiles] = useState([null, null, null, null]);
 
+    /* Set when the product being edited is filed under a bare group such as
+       "Shirts" (from before Formals/Casuals existed): { group, choices }. */
+    const [needsSubcategory, setNeedsSubcategory] = useState(null);
+
     /* Populate form when editing */
     useEffect(() => {
         if (!isEditing) return;
@@ -158,6 +165,11 @@ export default function AdminProductForm() {
                     stock: String(product.stock),
                     category: toFormCategory(product.category),
                 });
+                setNeedsSubcategory(
+                    isGroupCategory(product.category)
+                        ? { group: categoryLabel(product.category), choices: subcategoryLabels(product.category) }
+                        : null,
+                );
             } catch (err) {
                 console.error(err);
                 setNotFound(true);
@@ -230,6 +242,7 @@ export default function AdminProductForm() {
         const priceNum = Number(form.price);
         if (!form.price || isNaN(priceNum) || priceNum <= 0)
             errs.price = 'Enter a valid price greater than ₹0.';
+        if (!form.category) errs.category = 'Choose a category for this product.';
         return errs;
     }
 
@@ -393,13 +406,26 @@ export default function AdminProductForm() {
                                 min="0"
                             />
                         </Field>
-                        <Field label="Category" required>
+                        <Field
+                            label="Category"
+                            required
+                            error={errors.category}
+                            hint={
+                                needsSubcategory && !form.category
+                                    ? `This product is filed under just "${needsSubcategory.group}". Pick ${needsSubcategory.choices.join(' or ')} so it shows in the right shop filter.`
+                                    : undefined
+                            }
+                        >
                             <div className="relative">
                                 <select
                                     value={form.category}
                                     onChange={(e) => set('category', e.target.value)}
-                                    className="w-full px-4 py-2.5 border border-[#2D3329]/20 font-avenir text-sm text-[#2D3329] focus:outline-none focus:border-[#A96142] transition-colors bg-white appearance-none"
+                                    className={`w-full px-4 py-2.5 border font-avenir text-sm text-[#2D3329] focus:outline-none focus:border-[#A96142] transition-colors bg-white appearance-none ${errors.category ? 'border-red-400' : 'border-[#2D3329]/20'}`}
                                 >
+                                    {/* Only appears for a product still filed under a bare group */}
+                                    {!form.category && (
+                                        <option value="" disabled>Choose a sub-category…</option>
+                                    )}
                                     {CATEGORY_OPTIONS.map((option) => (
                                         <option key={option.value} value={option.value}>{option.label}</option>
                                     ))}

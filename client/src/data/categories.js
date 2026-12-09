@@ -27,7 +27,19 @@ export const CATEGORY_TREE = [
             { key: 'formal', label: 'Official', aliases: ['official', 'official prints', 'official tees'] },
         ],
     },
-    { key: 'shirts', label: 'Shirts', aliases: ['casual shirt', 'button down', 'button up'] },
+    {
+        key: 'shirts',
+        label: 'Shirts',
+        aliases: ['button down', 'button up'],
+        // Child keys are prefixed so they can't collide with 'formal', which
+        // already means the Official tees above. Note the label "Formals"
+        // still resolves here: "formals" is a fresh token, and its singular
+        // "formal" was claimed by the tees first (first registration wins).
+        children: [
+            { key: 'formal-shirts', label: 'Formals', aliases: ['formal shirt', 'dress shirt'] },
+            { key: 'casual-shirts', label: 'Casuals', aliases: ['casual shirt'] },
+        ],
+    },
     // Key stays 'pants' — that is the value already stored on existing
     // products. Only the display label reads "Trousers".
     { key: 'pants', label: 'Trousers', aliases: ['bottoms', 'joggers'] },
@@ -121,16 +133,32 @@ export const DEFAULT_CATEGORY = CATEGORY_OPTIONS[0].value;
 
 const OPTION_VALUES = new Set(CATEGORY_OPTIONS.map((option) => option.value));
 
+/** A group's sub-category labels — 'shirts' -> ['Formals', 'Casuals'], else []. */
+export function subcategoryLabels(rawCategory) {
+    const key = resolveCategory(rawCategory);
+    return CATEGORY_TREE.find((node) => node.key === key)?.children?.map((child) => child.label) ?? [];
+}
+
+/** Is this stored value a group with sub-categories (e.g. plain 'shirts')? */
+export function isGroupCategory(rawCategory) {
+    return subcategoryLabels(rawCategory).length > 0;
+}
+
 /**
  * Snap a stored value onto one the admin <select> can actually display, so
  * editing a legacy product ("T-Shirt", "Sweat Shirt") doesn't show an empty
- * Category box. A group key resolves to its first child.
+ * Category box.
+ *
+ * A bare group key ('shirts', 'tshirts') returns '' on purpose: picking a
+ * child for the admin would silently re-file the product on its next save —
+ * every pre-existing shirt would turn into a Formal. The form shows "choose a
+ * sub-category" instead and won't save until one is picked.
  */
 export function toFormCategory(rawCategory) {
     const key = resolveCategory(rawCategory);
     if (key && OPTION_VALUES.has(key)) return key;
-    const firstChild = CATEGORY_TREE.find((node) => node.key === key)?.children?.[0]?.key;
-    return firstChild ?? DEFAULT_CATEGORY;
+    if (isGroupCategory(rawCategory)) return '';
+    return DEFAULT_CATEGORY;
 }
 
 /**
